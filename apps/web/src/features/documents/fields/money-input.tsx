@@ -22,7 +22,9 @@ export const MoneyInput = ({ id, field, value, onChange }: FieldEditProps<Extrac
   // The text is the user's own while it still means the value; a value set from outside (pointing) wins.
   const currency = value.value?.currency ?? DEFAULT_CURRENCY
   const typed = parseMajor(text, currency)
-  const shown = typed === undefined || typed === (value.value?.amount ?? null) ? text : moneyText(value.value)
+  // more decimals than the currency has (USD "3447.00" after a switch to JPY) is reformatted
+  const fits = (text.split('.')[1] ?? '').length <= minorDigits(currency)
+  const shown = typed === undefined || (typed === (value.value?.amount ?? null) && fits) ? text : moneyText(value.value)
 
   const commit = (next: string, nextCurrency: CurrencyCode) => {
     const amount = parseMajor(next, nextCurrency)

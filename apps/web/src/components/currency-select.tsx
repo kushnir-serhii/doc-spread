@@ -16,6 +16,8 @@ interface CurrencySelectProps {
   'aria-label'?: string
   'aria-describedby'?: string
   disabled?: boolean
+  /** Shown when `value` is '' (e.g. "Mixed"). */
+  placeholder?: string
   /** Classes of the wrapper (width). */
   className?: string
   /** Classes of the picker button. */
@@ -30,6 +32,7 @@ export const CurrencySelect = ({
   'aria-label': ariaLabel,
   'aria-describedby': describedBy,
   disabled,
+  placeholder,
   className,
   triggerClassName,
 }: CurrencySelectProps) => {
@@ -49,7 +52,7 @@ export const CurrencySelect = ({
   return (
     <div className={cn('flex flex-col gap-1', className)}>
       <Select
-        value={other ? OTHER : value}
+        value={other ? OTHER : value || undefined}
         disabled={disabled}
         onValueChange={(next) => {
           if (next === OTHER) {
@@ -63,10 +66,10 @@ export const CurrencySelect = ({
         }}
       >
         <SelectTrigger id={id} aria-label={ariaLabel} aria-describedby={describedBy} className={cn('w-full', triggerClassName)}>
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
-          {currencyOptions(other ? null : value).map((code) => (
+          {currencyOptions(other || !value ? null : value).map((code) => (
             <SelectItem key={code} value={code}>
               {code}
             </SelectItem>

@@ -23,3 +23,10 @@ export const toMinor = (major: number, currency: string): number => Math.round(m
 /** Major units as plain text with the currency's decimals, dot separator: 1250 USD -> "12.50", 1500 JPY -> "1500". */
 export const majorText = (amount: number, currency: string): string =>
   toMajor(amount, currency).toFixed(minorDigits(currency))
+
+/**
+ * Same major value in another currency's minor units, half away from zero like the pipeline's toMinorUnits:
+ * 1250 USD -> 1250 EUR, 1250 USD -> 13 JPY, -1250 USD -> -13 JPY.
+ */
+export const rescaleMinor = (amount: number, from: string, to: string): number =>
+  Math.sign(amount) * Math.round(Math.abs(amount) / 10 ** (minorDigits(from) - minorDigits(to)))

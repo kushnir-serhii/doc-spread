@@ -69,6 +69,11 @@ export const useReviewDraft = (doc: Document, type: DocumentType) => {
     if (!mutation.isIdle) mutation.reset()
     setDraft((current) => ({ ...current, [fieldId]: verify ? verified(next) : next }))
   }
+  /** Several values at once (the document currency), each marked verified like a single edit. */
+  const setValues = (patch: Values) => {
+    if (!mutation.isIdle) mutation.reset()
+    setDraft((current) => ({ ...current, ...Object.fromEntries(Object.entries(patch).map(([id, next]) => [id, verified(next)])) }))
+  }
   const confirm = (fieldId: string) => {
     const current = values[fieldId]
     if (current) setValue(fieldId, current)
@@ -92,5 +97,5 @@ export const useReviewDraft = (doc: Document, type: DocumentType) => {
   // the error is shown from `mutation`, so the button handler has nothing to do with it
   const save = () => void saveNow().catch(() => undefined)
 
-  return { values, computed, rowOutcomes, setValue, confirm, save, saveNow, dirty: changedIds.length > 0, needsSave, mutation }
+  return { values, computed, rowOutcomes, setValue, setValues, confirm, save, saveNow, dirty: changedIds.length > 0, needsSave, mutation }
 }

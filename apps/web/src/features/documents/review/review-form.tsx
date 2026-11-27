@@ -6,6 +6,8 @@ import type { ComputeOutcome } from '@/lib/fields/evaluate'
 import type { RowComputeOutcomes } from '@/lib/fields/evaluate-rows'
 import type { DocumentType, FieldValue } from '@/lib/mock/types'
 import type { RowFailures } from '@/features/documents/fields/row-failures'
+import { hasMoneyFields } from '@/lib/fields/document-currency'
+import { DocumentCurrencyControl } from './document-currency-control'
 import { ReviewFieldRow } from './review-field-row'
 import type { ReviewPointing } from './use-review-pointing'
 
@@ -17,6 +19,8 @@ interface ReviewFormProps {
   /** omitted when the document is read-only */
   onValueChange?: (fieldId: string, next: FieldValue) => void
   onConfirm?: (fieldId: string) => void
+  /** several fields at once; omitted when read-only */
+  onValuesChange?: (patch: Record<string, FieldValue>) => void
   pointing?: ReviewPointing
   /** one outcome per computed field */
   computed: Record<string, ComputeOutcome>
@@ -42,6 +46,7 @@ export const ReviewForm = ({
   values,
   onValueChange,
   onConfirm,
+  onValuesChange,
   pointing,
   computed,
   rowOutcomes,
@@ -63,6 +68,7 @@ export const ReviewForm = ({
     onMouseOver={(event) => onFieldHover(focusIdOf(event.target))}
     onMouseLeave={() => onFieldHover(null)}
   >
+    {hasMoneyFields(type) && <DocumentCurrencyControl values={values} onValuesChange={onValuesChange} />}
     {type.fields.length === 0 && <p className="text-sm text-muted-foreground">This type has no fields.</p>}
     {type.fields.map((field) => (
       <ReviewFieldRow
