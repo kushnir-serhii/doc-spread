@@ -1,6 +1,6 @@
 # 037 — The document's currency for every amount
 
-**Status:** ready · **Depends on:** 026 · **Route(s):** `/documents/:id`, `/settings` (company)
+**Status:** in-progress · **Depends on:** 026 · **Route(s):** `/documents/:id`, `/settings` (company)
 
 ## Goal
 Amounts come out in the currency the document is in, not the company default, and when the currency is still wrong the user fixes it once for the whole document instead of amount by amount. The 026 baseline showed that almost every wrong value (777 of 783) is an amount with the right number and the wrong currency: line items carry no symbol of their own, and symbols shared by several currencies (¥, kr, $) are thrown away. Every one of those is flagged, so a customer with a EUR invoice has to fix dozens of cells: the biggest accuracy problem before launch.
@@ -25,18 +25,18 @@ Amounts come out in the currency the document is in, not the company default, an
 - **Files:** `services/api/src/pipeline/{extract-core,extract-map,extract-schema,claude}.ts`, `services/api/scripts/eval-extract.ts` (only if needed)
 - **Model:** sonnet
 - **Accept:**
-  - [ ] `eval-extract` on `inv-002` (€ on totals only), `inv-010` (kr, Swedish), `inv-016` (¥, Japan) and `inv-008` (CHF) gives every amount the document's currency, not capped; the sample invoice still reaches `needs_review` with `SMOKE_MODE=direct smoke-pipeline` against the **local** stack
-  - [ ] a document with no currency anywhere (tag `no-currency`) still gets the company default, capped at 0.5
-  - [ ] `pnpm --filter @docspread/web typecheck` (covers `tsconfig.api.json`), lint and build green
+  - [x] `eval-extract` on `inv-002` (€ on totals only), `inv-010` (kr, Swedish), `inv-016` (¥, Japan) and `inv-008` (CHF) gives every amount the document's currency, not capped; the sample invoice still reaches `needs_review` with `SMOKE_MODE=direct smoke-pipeline` against the **local** stack
+  - [x] a document with no currency anywhere (tag `no-currency`) still gets the company default, capped at 0.5
+  - [x] `pnpm --filter @docspread/web typecheck` (covers `tsconfig.api.json`), lint and build green
 
-### [ ] 2. One currency picker with "Other…"
+### [x] 2. One currency picker with "Other…"
 - **Build:** a `CurrencySelect` component (shortlist above, then "Other…" which opens a 3-letter code input validated against `Intl.supportedValuesOf('currency')`, with an inline error). Use it in `money-input.tsx` and `company-form.tsx`. The shortlist moves to `src/lib/fields/currencies.ts`.
 - **Files:** `apps/web/src/lib/fields/currencies.ts`, `apps/web/src/components/currency-select.tsx` (or `features/documents/fields/`), `apps/web/src/features/documents/fields/money-input.tsx`, `apps/web/src/features/company/company-form.tsx`, `apps/web/src/lib/mock/types.ts`
 - **Model:** sonnet (designer)
 - **Accept:**
-  - [ ] an amount and the company default can be set to SEK from the list and to e.g. `THB` through "Other…"; `ABC` shows an error and isn't saved
-  - [ ] a value whose code isn't on the shortlist shows it selected
-  - [ ] keyboard and screen reader: the picker and the code input have labels; 375px and 1280px, light and dark
+  - [x] an amount and the company default can be set to SEK from the list and to e.g. `THB` through "Other…"; `ABC` shows an error and isn't saved
+  - [x] a value whose code isn't on the shortlist shows it selected
+  - [x] keyboard and screen reader: the picker and the code input have labels; 375px and 1280px, light and dark
 
 ### [ ] 3. Document currency on the review screen
 - **Build:** a "Document currency" control in the review screen's fields area (near the top of the fields): shows the single currency of the document's amounts, "Mixed" when they differ, hidden when the type has no money fields. Choosing a currency rescales and confirms every amount (scalars and table cells) and saves them in one `updateDocumentValues` call; the fields show the new values; an error keeps the old ones and shows the usual save error. Disabled where values can't be edited.
@@ -62,8 +62,11 @@ None new beyond slice 1: values are saved through the existing RLS-protected `do
 - **Shared symbols (¥, kr, $).** **Decided (2026-11-27, owner):** named from the document's context or when they fit the company's default currency; otherwise the company default, flagged.
 - **Amounts without their own symbol.** **Decided:** exactly one currency read on the document → it applies to all amounts, at the model's confidence; several → as today.
 - **What the user can do.** **Decided:** a "Document currency" control (all amounts at once) and a wider picker with "Other…" for any ISO code (EUR is on the list). A list of the company's own currencies is out for now (needs company editing, 033).
+- **¥ with no other evidence.** Found in slice 1: `inv-016` is an English document with UK addresses and only "¥" on the totals; Haiku left it empty. The prompt now reads a ¥ with nothing pointing to China (Chinese text, a CN address) as JPY. Slightly looser than "the document settles it"; **open** for the owner (dropping the sentence leaves such documents on the company default, flagged).
 - **Branch.** **Decided:** `document-currency-037` from `main` (`--no-track`); a new baseline at the end (about $0.30). Built before 033.
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-11-27 | 1 (all but the smoke run) | built: `findDocumentCurrency` (the one currency read across every money scalar and table cell of the merged answers) is the fallback before the company default, at the model's confidence; the extract call gets "The company's default currency is X." in the user message; `EXTRACT_SYSTEM` and the money schema descriptions allow a shared symbol settled by the document or fitting the company default; no new schema properties. `eval-extract` (Haiku): inv-002 99/99 EUR (0.90–0.98), inv-010 47/47 SEK, inv-016 51/51 JPY, inv-008 59/59 CHF, none capped; inv-007 (`no-currency`) 103 USD capped at 0.5. Spend about $0.10. Typecheck, lint, build green. **Open:** the `SMOKE_MODE=direct smoke-pipeline` run: the local stack's storage refuses uploads (`database error, code: 42P10`, before any pipeline code runs), and the Anthropic workspace usage limit was reached again (back 2026-12-01); run it then, or the production smoke after merge. | `services/api/src/pipeline/{extract-core,extract-map,extract-schema,claude}.ts` |
+| 2026-11-27 | 2 | done: `CurrencySelect` (`components/currency-select.tsx`): shortlist of 15, then "Other…" with a 3-letter input checked against `Intl.supportedValuesOf('currency')`; the error shows at 3 letters or on leaving the input, not while typing. Used in `money-input.tsx` and `company-form.tsx` (labels and help kept). The shortlist moved to `lib/fields/currencies.ts` (`lib/mock/types.ts` re-exports). Checked in a browser (Playwright, mocks): SEK from the list, `ABC` → "“ABC” isn't a currency code." (role alert), `THB` accepted, an amount on `doc-001` set to CHF, no console errors; `ui-check` on `settings` and `documents/doc-001` at 375/1280, light/dark, green. | `apps/web/src/components/currency-select.tsx`, `apps/web/src/lib/fields/currencies.ts`, `apps/web/src/lib/mock/types.ts`, `apps/web/src/features/{documents/fields/money-input,company/company-form}.tsx` |

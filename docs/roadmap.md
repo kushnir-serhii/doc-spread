@@ -40,7 +40,7 @@ The single source of truth for what is done, what is next, and in which order. `
 | 030 | [Templates in the real app](specs/030-real-templates.md) | done | 023 |
 | 031 | [Usage limits: no company can run up the AI bill](specs/031-usage-limits.md) | done | 023 |
 | 032 | [Change a document's type, and work the Unclassified bucket](specs/032-change-document-type.md) | done | 023, 031 |
-| 037 | [The document's currency for every amount](specs/037-document-currency.md) | ready | 026 |
+| 037 | [The document's currency for every amount](specs/037-document-currency.md) | in-progress | 026 |
 
 Statuses: `draft` → `ready` → `in-progress` → `done`, or `postponed` (meaning in [process.md](process.md#statuses)). The status here and in the spec's header must match.
 
