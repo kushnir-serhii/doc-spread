@@ -16,8 +16,8 @@ const MONEY_SCHEMA: Schema = {
   type: 'object',
   properties: {
     amount: { type: 'string', description: 'Plain decimal number with a dot as the separator and no thousands separator, e.g. "1234.50".' },
-    currency: { type: 'string', description: 'ISO 4217 code, only if the document states it (a code or an unambiguous symbol); otherwise an empty string.' },
-    currencyFromDocument: { type: 'boolean', description: 'true only when the currency was read from the document. Never guess a currency.' },
+    currency: { type: 'string', description: 'ISO 4217 code of this amount, only if the document supports it: a code or symbol next to the amount (also one printed only on the totals), or a shared symbol (¥, kr, $, Fr.) settled by the document (country in an address, language, tax id format, a currency code elsewhere) or matching the company default currency. Otherwise an empty string.' },
+    currencyFromDocument: { type: 'boolean', description: 'true only when the currency is backed by evidence in the document or by the company default for a shared symbol. Never guess: with no evidence leave currency empty and this false.' },
   },
   required: ['amount', 'currency', 'currencyFromDocument'],
   additionalProperties: false,
@@ -110,4 +110,6 @@ export const EXTRACT_SYSTEM =
   'You extract fields from a business document. You get the original file and a list of OCR tokens, one per line as id|page|text ' +
   '(page numbers start at 0). For every field return the value, a confidence from 0 to 1, and the ids of the tokens the value was read from. ' +
   'When a value is not in the document set found to false; never invent values. For money, never guess the currency: set currencyFromDocument to true ' +
-  'only when the document states it. Answer only with the requested JSON.'
+  'only when the document states it with a code or symbol, or when a symbol shared by several currencies (¥, kr, $, Fr.) is settled by the document ' +
+  '(country in an address, language, tax id format, a currency code elsewhere) or fits the company default currency given in the user message. ' +
+  'The document\'s own evidence always wins over the company default (a ¥ amount on a Japanese document is JPY even if the company default is USD); a ¥ with nothing pointing to China (Chinese text, a CN address) is JPY; a kr or $ or Fr. amount whose country or language you cannot tell and that does not fit the company default stays empty. With no such evidence leave the currency empty. Answer only with the requested JSON.'

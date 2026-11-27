@@ -91,6 +91,8 @@ export interface ClaudeClient {
     schema: Record<string, unknown>
     file: { kind: 'pdf' | 'jpg' | 'png'; base64: string }
     tokenList: string
+    /** The company's default currency, offered as evidence for a symbol shared by several currencies. */
+    companyCurrency?: string
   }) => Promise<CallResult>
 }
 
@@ -125,7 +127,7 @@ export const createClaudeClient = (apiKey: string): ClaudeClient => {
         return rethrow(error)
       }
     },
-    extract: async ({ documentId, model, system, schema, file, tokenList }) => {
+    extract: async ({ documentId, model, system, schema, file, tokenList, companyCurrency }) => {
       const started = Date.now()
       try {
         const source =
@@ -140,7 +142,15 @@ export const createClaudeClient = (apiKey: string): ClaudeClient => {
           // If the model declines, the API re-runs the same request on the fallback model inside this call.
           fallbacks: 'default',
           output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
-          messages: [{ role: 'user', content: [source, { type: 'text', text: `OCR tokens (id|page|text):\n${tokenList}` }] }],
+          messages: [
+            {
+              role: 'user',
+              content: [
+                source,
+                { type: 'text', text: `${companyCurrency ? `The company's default currency is ${companyCurrency}.\n\n` : ''}OCR tokens (id|page|text):\n${tokenList}` },
+              ],
+            },
+          ],
         })
         const usage: CallUsage = {
           inputTokens: response.usage.input_tokens,
