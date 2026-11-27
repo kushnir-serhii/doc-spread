@@ -40,6 +40,7 @@ The single source of truth for what is done, what is next, and in which order. `
 | 030 | [Templates in the real app](specs/030-real-templates.md) | done | 023 |
 | 031 | [Usage limits: no company can run up the AI bill](specs/031-usage-limits.md) | done | 023 |
 | 032 | [Change a document's type, and work the Unclassified bucket](specs/032-change-document-type.md) | done | 023, 031 |
+| 037 | [The document's currency for every amount](specs/037-document-currency.md) | ready | 026 |
 
 Statuses: `draft` → `ready` → `in-progress` → `done`, or `postponed` (meaning in [process.md](process.md#statuses)). The status here and in the spec's header must match.
 
@@ -65,6 +66,7 @@ Read top to bottom; the next spec is the first one that isn't `done`. **Goal of 
 | 14 | 031 |
 | 15 | 032 |
 | 16 | 026 (last slice only: the Haiku baseline; done 2026-11-27, $0.30) |
+| 17 | 037 (found by the 026 baseline: amounts in the wrong currency; before 033, decided 2026-11-27) |
 
 ### Next, after 032: the production MVP (specs not written yet; drafted one at a time, in this order)
 

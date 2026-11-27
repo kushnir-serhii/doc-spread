@@ -1,0 +1,69 @@
+# 037 — The document's currency for every amount
+
+**Status:** ready · **Depends on:** 026 · **Route(s):** `/documents/:id`, `/settings` (company)
+
+## Goal
+Amounts come out in the currency the document is in, not the company default, and when the currency is still wrong the user fixes it once for the whole document instead of amount by amount. The 026 baseline showed that almost every wrong value (777 of 783) is an amount with the right number and the wrong currency: line items carry no symbol of their own, and symbols shared by several currencies (¥, kr, $) are thrown away. Every one of those is flagged, so a customer with a EUR invoice has to fix dozens of cells: the biggest accuracy problem before launch.
+
+## Scope
+- In:
+  - **Pipeline.** (a) When exactly one currency is read from the document, every amount without a currency of its own takes it, at the model's confidence (not capped). Two or more different currencies read: as today (company default, capped at 0.5). (b) A symbol shared by several currencies is named when the document settles it (country in an address, language, tax id format, a code elsewhere) or when the symbol fits the company's default currency (kr and a SEK company: SEK). Otherwise as today.
+  - **Currency picker.** One picker for every place a currency is chosen (an amount, the document's currency, the company's default): a shortlist EUR, USD, GBP, PLN, CHF, SEK, NOK, DKK, CZK, HUF, UAH, JPY, CNY, CAD, AUD, plus "Other…" to type any ISO 4217 code (checked against the known codes). A code already on a value or the company stays selectable.
+  - **Document currency.** On the review screen, one "Document currency" control: shows the currency of the document's amounts (or "Mixed"), and changing it moves every amount of the document (scalar fields and table cells) to the new currency at once: same major value, minor units rescaled (JPY has 0 decimals), confirmed (confidence 1), saved through the existing `updateDocumentValues` (mock and real).
+  - **Measure.** Re-run the evals and compare with the 026 baseline; commit the new baseline.
+- Out: a list of the company's working currencies (needs company editing, which comes in 033; can come back there); exchange rates or converting amounts between currencies; documents with several currencies handled per amount beyond what the user edits.
+
+## Data
+- No database change. Money stays `{ amount (minor units), currency }` in `documents.values`.
+- `CURRENCIES` and `currencyOptions` in `src/lib/mock/types.ts` become the new shortlist (a product list, so it moves to `src/lib/fields/currencies.ts`; the mock keeps importing it).
+- The document currency change uses `useUpdateDocumentValues` (or whatever the review form already saves with) with a patch of every money field.
+
+## Slices
+
+### [ ] 1. Pipeline: the document's currency
+- **Build:** in `services/api`, after all extract calls are merged (`extract-core.ts`), find the currencies read from the document across every money value (scalars and table cells); if there is exactly one, map every money value without a read currency to it at the model's confidence, and count only the rest in `assumedCurrencies`. In the extract prompt (`EXTRACT_SYSTEM`, the money schema's descriptions), allow naming a shared symbol (¥, kr, $, Fr.) when the document settles it or it fits the company's default currency, which the extract call now receives (one short line in the system prompt or the user message). Keep "never guess": with no evidence the currency stays empty. `eval-extract` passes `--currency` through as today.
+- **Files:** `services/api/src/pipeline/{extract-core,extract-map,extract-schema,claude}.ts`, `services/api/scripts/eval-extract.ts` (only if needed)
+- **Model:** sonnet
+- **Accept:**
+  - [ ] `eval-extract` on `inv-002` (€ on totals only), `inv-010` (kr, Swedish), `inv-016` (¥, Japan) and `inv-008` (CHF) gives every amount the document's currency, not capped; the sample invoice still reaches `needs_review` with `SMOKE_MODE=direct smoke-pipeline` against the **local** stack
+  - [ ] a document with no currency anywhere (tag `no-currency`) still gets the company default, capped at 0.5
+  - [ ] `pnpm --filter @docspread/web typecheck` (covers `tsconfig.api.json`), lint and build green
+
+### [ ] 2. One currency picker with "Other…"
+- **Build:** a `CurrencySelect` component (shortlist above, then "Other…" which opens a 3-letter code input validated against `Intl.supportedValuesOf('currency')`, with an inline error). Use it in `money-input.tsx` and `company-form.tsx`. The shortlist moves to `src/lib/fields/currencies.ts`.
+- **Files:** `apps/web/src/lib/fields/currencies.ts`, `apps/web/src/components/currency-select.tsx` (or `features/documents/fields/`), `apps/web/src/features/documents/fields/money-input.tsx`, `apps/web/src/features/company/company-form.tsx`, `apps/web/src/lib/mock/types.ts`
+- **Model:** sonnet (designer)
+- **Accept:**
+  - [ ] an amount and the company default can be set to SEK from the list and to e.g. `THB` through "Other…"; `ABC` shows an error and isn't saved
+  - [ ] a value whose code isn't on the shortlist shows it selected
+  - [ ] keyboard and screen reader: the picker and the code input have labels; 375px and 1280px, light and dark
+
+### [ ] 3. Document currency on the review screen
+- **Build:** a "Document currency" control in the review screen's fields area (near the top of the fields): shows the single currency of the document's amounts, "Mixed" when they differ, hidden when the type has no money fields. Choosing a currency rescales and confirms every amount (scalars and table cells) and saves them in one `updateDocumentValues` call; the fields show the new values; an error keeps the old ones and shows the usual save error. Disabled where values can't be edited.
+- **Files:** `apps/web/src/features/documents/review/*` (the fields area and a small hook), `apps/web/src/lib/fields/currency-digits.ts` (rescale helper, if missing)
+- **Model:** sonnet (designer)
+- **Accept:**
+  - [ ] on a mock invoice in USD, choosing EUR turns every amount (totals and line items) into EUR with the same major value and confidence 1; choosing JPY gives 0-decimal amounts (12.50 USD → 13 JPY rounds half up)
+  - [ ] "Mixed" when amounts differ; the control isn't shown for a type without money fields
+  - [ ] the save goes through the same path as a field edit (conflict and error messages as today); 375px and 1280px, light and dark
+
+### [ ] 4. Measure and new baseline
+- **Build:** run `uv run python -m evals.run --models haiku --repeat 2 --label baseline --max-usd 3`, compare with the 026 baseline (`evals.analyze <new> --compare <old run>`), commit the new `evals/baseline/`, write the before/after in this log, and update the tolerances note in 026's log if the spread changed.
+- **Files:** `evals/baseline/*`, this spec
+- **Model:** main session
+- **Accept:**
+  - [ ] field accuracy up from 0.850, the money fields and the `jpy`/`sek`/`chf`/`lang-sv` tags up, hallucination still 0, verified precision not lower than 0.998
+  - [ ] run cost recorded (about $0.30)
+
+## Backend needs
+None new beyond slice 1: values are saved through the existing RLS-protected `documents` update.
+
+## Open questions
+- **Shared symbols (¥, kr, $).** **Decided (2026-11-27, owner):** named from the document's context or when they fit the company's default currency; otherwise the company default, flagged.
+- **Amounts without their own symbol.** **Decided:** exactly one currency read on the document → it applies to all amounts, at the model's confidence; several → as today.
+- **What the user can do.** **Decided:** a "Document currency" control (all amounts at once) and a wider picker with "Other…" for any ISO code (EUR is on the list). A list of the company's own currencies is out for now (needs company editing, 033).
+- **Branch.** **Decided:** `document-currency-037` from `main` (`--no-track`); a new baseline at the end (about $0.30). Built before 033.
+
+## Log
+| Date | Slice | Result | Notes / files |
+| --- | --- | --- | --- |
