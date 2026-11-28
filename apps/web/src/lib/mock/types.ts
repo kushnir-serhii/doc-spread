@@ -10,6 +10,8 @@ export type { CurrencyCode }
 export interface Money {
   amount: number
   currency: CurrencyCode
+  /** The document names no currency, so the company's default was assumed; dropped once a person edits or confirms the amount. */
+  currencyAssumed?: true
 }
 
 export const AUTH_ERROR_CODES = ['invalid_credentials', 'email_taken', 'company_taken', 'rate_limited'] as const

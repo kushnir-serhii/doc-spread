@@ -103,7 +103,7 @@ const moneyOf = (raw: unknown, confidence: number, context: MapContext): { value
   if (amount === null) return { value: null, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
   if (fromDocument) return { value: { amount, currency }, confidence }
   context.stats.assumedCurrencies += 1
-  return { value: { amount, currency }, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
+  return { value: { amount, currency, currencyAssumed: true }, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
 }
 
 const mapScalar = (

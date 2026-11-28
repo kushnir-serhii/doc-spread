@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { assumedCurrencyOf, assumedFieldText } from '@/lib/fields/document-currency'
 import { formatFieldValue } from '@/lib/fields/format-field-value'
 import { isLowConfidence } from '@/lib/fields/confidence'
 import type { AnyExtractedValue, ColumnDef } from '@/lib/mock/types'
@@ -35,6 +36,7 @@ export const TableGridCell = ({ column, cell, pos, focusId, nav, computed = fals
   const empty = cell.value === null
   const text = failure ? '—' : empty ? 'Not found' : formatFieldValue(cell, locale)
   const low = onChange !== undefined && isLowConfidence(cell.confidence)
+  const assumed = onChange !== undefined ? assumedCurrencyOf(cell) : null
 
   // DOM focus: the input that replaces the text takes focus (and selects, so typing replaces)
   useEffect(() => {
@@ -51,7 +53,7 @@ export const TableGridCell = ({ column, cell, pos, focusId, nav, computed = fals
       tabIndex={isActive ? 0 : -1}
       data-pos={`${pos.row}:${pos.col}`}
       data-focus-id={focusId}
-      title={isEditing ? undefined : (failure ?? text)}
+      title={isEditing ? undefined : (failure ?? (assumed ? `${text}. ${assumedFieldText(assumed)}` : text))}
       aria-readonly={computed || undefined}
       onFocus={() => nav.onCellFocus(pos)}
       onKeyDown={(event) => nav.onCellKeyDown(event, pos)}
@@ -77,7 +79,7 @@ export const TableGridCell = ({ column, cell, pos, focusId, nav, computed = fals
           {low && (
             <>
               <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only">Check this value: </span>
+              <span className="sr-only">{assumed ? `${assumedFieldText(assumed)} ` : 'Check this value: '}</span>
             </>
           )}
           <span className={cn('min-w-0 truncate', (empty || failure) && 'text-muted-foreground', empty && !failure && 'italic')}>

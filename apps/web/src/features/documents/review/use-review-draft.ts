@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useUpdateDocumentValues } from '@/lib/api'
+import { settled } from '@/lib/fields/document-currency'
 import { computeRowValues, stripComputedCells } from '@/lib/fields/evaluate-rows'
 import { getRowComputeActions } from '@/lib/fields/computed-fields'
 import { computeValues, resolveValues } from '@/lib/fields/run-checks'
@@ -15,7 +16,7 @@ const valueDiffers = (a: FieldValue | undefined, b: FieldValue | undefined) =>
   a?.type !== b?.type || JSON.stringify(a && a.type !== 'table' ? a.value : a) !== JSON.stringify(b && b.type !== 'table' ? b.value : b)
 
 /** A value a person has looked at is verified: confidence 1. */
-const verified = (value: FieldValue): FieldValue => (value.type === 'table' ? value : { ...value, confidence: 1 })
+const verified = (value: FieldValue): FieldValue => (value.type === 'table' ? value : { ...settled(value), confidence: 1 })
 
 /**
  * The local draft of a document's values: edit, confirm, save the changed fields only.

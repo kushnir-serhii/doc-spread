@@ -1,4 +1,5 @@
 import type { FieldValue } from '@/lib/mock/types'
+import { settled } from './document-currency'
 
 /** Mean confidence over the top-level values; a table counts once, as the mean of its cells. */
 export const overallConfidence = (values: Record<string, FieldValue>): number => {
@@ -17,12 +18,12 @@ export const overallConfidence = (values: Record<string, FieldValue>): number =>
 
 /** A person confirmed these values: confidence 1 on the scalar, or on every cell of the table. */
 export function confirm(value: FieldValue): FieldValue {
-  if (value.type !== 'table') return { ...value, confidence: 1 }
+  if (value.type !== 'table') return { ...settled(value), confidence: 1 }
   return {
     ...value,
     rows: value.rows.map((row) => ({
       ...row,
-      cells: Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, { ...cell, confidence: 1 }])),
+      cells: Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, { ...settled(cell), confidence: 1 }])),
     })),
   }
 }
