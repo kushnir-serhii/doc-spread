@@ -4,11 +4,12 @@ import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AuthError, createVerifier } from './auth.js'
+import { CompanyError, companyNameTaken, createCompanyWithOwner, normalizeCompanyName, userHasMembership, validateCompanyName } from './company.js'
 import { ChangeTypeError, changeDocumentType, validateChangeType } from './documents/change-type.js'
 import { loadEnv } from './env.js'
 import { ExportError, createExport, validateExport } from './export/create-export.js'
 import type { Env } from './env.js'
-import { SignupError, signup, validateSignup } from './signup.js'
+import { signup, validateSignup } from './signup.js'
 import { sanitizeFileName, validateUpload } from './upload-rules.js'
 
 class HttpError extends Error {
@@ -206,6 +207,23 @@ const createAccount = async (request: Request, { supabase }: Context): Promise<R
   return json(201, result)
 }
 
+/**
+ * Authenticated route: creates the caller's company and their owner membership (a user who signed in with Google has
+ * none yet). The user id and email come from the verified token, never from the body; one company per user.
+ */
+const createCompany = async (request: Request, { supabase, verifyToken }: Context): Promise<Response> => {
+  const { userId, email } = await verifyToken(request.headers.get('authorization') ?? undefined)
+  const body = await parseBody(request)
+  const companyName = validateCompanyName(typeof body === 'object' && body !== null ? (body as Record<string, unknown>).companyName : undefined) // narrowed by validateCompanyName
+  if (companyName === undefined) throw new HttpError(400, 'invalid_company_name', 'companyName must be 2 to 100 characters')
+  if (!email) throw new HttpError(400, 'no_email', 'The account has no email address')
+  if (await userHasMembership(supabase, userId)) throw new HttpError(409, 'already_member', 'The user already belongs to a company')
+  if (await companyNameTaken(supabase, normalizeCompanyName(companyName))) {
+    throw new CompanyError(409, 'company_taken', 'A company with this name already exists')
+  }
+  return json(201, await createCompanyWithOwner(supabase, { userId, email, companyName }))
+}
+
 /** Web-standard handler: takes a Request, returns a Response. The `/api` prefix is optional. */
 export const handle = async (request: Request): Promise<Response> => {
   const method = request.method
@@ -214,6 +232,7 @@ export const handle = async (request: Request): Promise<Response> => {
     if (method === 'GET' && path === '/health') return json(200, { ok: true })
     if (method === 'POST' && path === '/uploads') return await createUpload(request, getContext())
     if (method === 'POST' && path === '/exports') return await createExportFile(request, getContext())
+    if (method === 'POST' && path === '/companies') return await createCompany(request, getContext())
     if (method === 'POST' && path === '/signup') return await createAccount(request, getContext())
     const complete = /^\/uploads\/([^/]+)\/complete$/.exec(path)
     if (method === 'POST' && complete?.[1]) return await completeUpload(request, getContext(), complete[1])
@@ -224,7 +243,7 @@ export const handle = async (request: Request): Promise<Response> => {
     if (error instanceof AuthError) return json(401, { error: 'unauthorized', message: 'Missing or invalid token' })
     if (error instanceof ExportError) return json(error.status, { error: error.code, message: error.message })
     if (error instanceof ChangeTypeError) return json(error.status, { error: error.code, message: error.message })
-    if (error instanceof SignupError) return json(error.status, { error: error.code, message: error.message })
+    if (error instanceof CompanyError) return json(error.status, { error: error.code, message: error.message })
     if (error instanceof LimitReachedError) {
       return json(409, { error: 'limit_reached', message: error.message, limit: error.limit, used: error.used, resetsAt: nextMonthStart() })
     }

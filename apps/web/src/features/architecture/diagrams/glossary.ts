@@ -743,7 +743,7 @@ export const GLOSSARY: Record<GlossaryKey, GlossaryEntry> = {
     title: 'Sign in: /sign-in',
     provider: 'app',
     summary: 'The page where a returning user signs in.',
-    role: 'Links to sign-up and to reset password; on success it leads to the inbox.',
+    role: 'Links to sign-up and to reset password; on success it leads to the inbox. With mocks off and VITE_GOOGLE_SIGN_IN=true it also offers Continue with Google; a Google user without a company is sent to /onboarding?step=company, which calls POST /api/companies.',
     where: ['apps/web/src/pages/auth/sign-in-page.tsx'],
   },
   screenSignUp: {

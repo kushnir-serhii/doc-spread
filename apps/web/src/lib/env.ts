@@ -1,6 +1,9 @@
 /** Mocks are on unless `VITE_USE_MOCKS` is exactly the string `'false'`. */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 
+/** "Continue with Google" is shown only when this is exactly the string `'true'` (and mocks are off). */
+export const GOOGLE_SIGN_IN = import.meta.env.VITE_GOOGLE_SIGN_IN === 'true'
+
 export const BACKEND_ENV_KEYS = [
   'VITE_SUPABASE_URL',
   'VITE_SUPABASE_PUBLISHABLE_KEY',

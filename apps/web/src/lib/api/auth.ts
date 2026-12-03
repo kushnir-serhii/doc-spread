@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { USE_MOCKS } from '@/lib/env'
+import { GOOGLE_SIGN_IN, USE_MOCKS } from '@/lib/env'
 import { requestPasswordReset, signIn as mockSignIn, signUp as mockSignUp } from '@/lib/mock'
 import { notAvailableYet } from '@/lib/real/not-available'
-import { getSession, onSessionChange, signIn as realSignIn, signOut as realSignOut, signUp as realSignUp } from '@/lib/real/auth'
+import { getSession, onSessionChange, signIn as realSignIn, signInWithGoogle, signOut as realSignOut, signUp as realSignUp } from '@/lib/real/auth'
 
 export type SessionUser = { name: string; email: string }
 
@@ -75,6 +75,10 @@ export const useSignUp = () => {
     onSuccess: refreshSession,
   })
 }
+
+/** Real mode with the flag on: starts the Google redirect. `enabled` is what the forms check before showing the button. */
+export const GOOGLE_ENABLED = !USE_MOCKS && GOOGLE_SIGN_IN
+export const useSignInWithGoogle = () => useMutation({ mutationFn: signInWithGoogle })
 
 export const useSignOut = () => {
   const queryClient = useQueryClient()

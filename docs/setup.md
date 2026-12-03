@@ -117,7 +117,7 @@ The first real path (spec 023) runs with mocks off: sign in, create a type, uplo
 5. Open the document, check the values against the file, edit if needed and approve (or reject with a reason).
 6. On `/export` pick the type and download the `.xlsx` or `.csv`. The documents become exported.
 
-Costs: each invoice costs about $0.14 of Claude (classification plus extraction), so upload sparingly. Groups, Settings, onboarding and password reset show "Not available yet" with mocks off. The public demo (Vercel) stays on mocks.
+Costs: each invoice costs about $0.14 of Claude (classification plus extraction), so upload sparingly. Groups and password reset show "Not available yet" with mocks off; Settings → Company saves for real, and a signed-in user without a company gets the company step (033). The public demo (Vercel) stays on mocks.
 
 ### Run the extraction evals
 
@@ -145,6 +145,18 @@ More (resume, repeats, comparing runs, updating the baseline): [evals/README.md]
   - `SUPABASE_DB_PASSWORD`: the database password of `docspread-dev` (Project Settings > Database).
   - `SUPABASE_PROJECT_REF`: the project reference (the `<ref>` in `https://<ref>.supabase.co`).
 
+## 7a. Turn on Google sign-in (owner)
+
+Google sign-in is built but off. The button shows only when `VITE_GOOGLE_SIGN_IN=true` and the app runs with mocks off. Steps, in order:
+
+1. **Google Cloud Console** > APIs & Services > Credentials > Create credentials > OAuth client ID. Configure the consent screen first if asked (scopes `openid`, `email`, `profile`). Application type: **Web application**. Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` (`<project-ref>` is the `<ref>` of `https://<ref>.supabase.co`). Copy the client id and secret.
+2. **Supabase dashboard** (`docspread-dev`) > Authentication > Sign In / Providers > Google: turn it on and paste the client id and secret.
+3. **Supabase dashboard** > Authentication > URL Configuration: Site URL `https://doc-spread.vercel.app`; add `https://doc-spread.vercel.app/inbox` to Redirect URLs (and `http://localhost:3210/inbox` for `vercel dev`).
+4. **Vercel** > Settings > Environment Variables: `VITE_GOOGLE_SIGN_IN=true` (Production, and Preview if wanted), then redeploy (`vercel deploy --prod` from `apps/web`). It is baked in at build time.
+5. Try it: `/sign-in` > Continue with Google. A new Google user lands on `/onboarding?step=company`, names the company (`POST /api/companies`, which takes the user from the verified token) and continues to the types step.
+
+Turn it off again by setting `VITE_GOOGLE_SIGN_IN=false` (or removing it) and redeploying.
+
 ## 8. Environment variables
 
 Every variable of both `.env.example` files, once. "Secret" means it must never be committed or put in a `VITE_` name.
@@ -157,6 +169,14 @@ Every variable of both `.env.example` files, once. "Secret" means it must never 
 | `VITE_SUPABASE_URL` | web app | no | Supabase dashboard > Connect, or `supabase status` locally |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | web app | no | Supabase dashboard > Project Settings > API Keys > Publishable key |
 | `VITE_API_BASE_URL` | web app | no | `/api` (same origin on Vercel and under `vercel dev`) |
+| `VITE_GOOGLE_SIGN_IN` | web app | no | `true` shows "Continue with Google" (mocks off only); default `false` until Google is enabled in Supabase |
+
+### Local Supabase stack (read by `supabase start` through `supabase/config.toml`, only to try Google locally)
+
+| Variable | Used by | Secret | Where to get it |
+| --- | --- | --- | --- |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | local Auth | no | the Google OAuth client id (section 7a) |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | local Auth | **yes** | the Google OAuth client secret; then set `enabled = true` for `[auth.external.google]` in `config.toml` locally, never commit that |
 
 ### `services/api/.env.local` and Vercel env (secret)
 

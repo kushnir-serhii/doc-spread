@@ -33,7 +33,7 @@ export const STRUCTURE_DIAGRAM = `flowchart TB
     extractfn["pipeline/extract.ts"]
   end
   subgraph apisvc["services/api (@docspread/api)"]
-    apisrc["handlers, token check, signup.ts, signed upload, export/ (XLSX, CSV), OCR and extract steps (classifyAndExtract in extract-core.ts); seed and smoke scripts"]
+    apisrc["handlers, token check, signup.ts, company.ts (company and owner membership), signed upload, export/ (XLSX, CSV), OCR and extract steps (classifyAndExtract in extract-core.ts); seed and smoke scripts"]
     evalx["scripts/eval-extract (one document, in-process)"]
   end
   subgraph evals["evals (Python, uv; outside the pnpm workspaces)"]

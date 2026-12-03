@@ -8,7 +8,7 @@ export const DEPLOYMENT_DIAGRAM = `flowchart LR
 
   subgraph vercel["Vercel project (region fra1)"]
     spa["Static SPA (rewrite to index.html)"]
-    fns["Functions /api/*: API (signup, uploads, exports), pipeline/ocr, pipeline/extract"]
+    fns["Functions /api/*: API (signup, companies, uploads, exports), pipeline/ocr, pipeline/extract"]
   end
 
   subgraph supa["Supabase project docspread-dev (Frankfurt)"]
@@ -32,7 +32,7 @@ export const DEPLOYMENT_DIAGRAM = `flowchart LR
   end
 
   browser -->|"HTTPS: app files"| spa
-  browser -->|"HTTPS: /api/signup, /api/uploads, /api/exports (bearer token)"| fns
+  browser -->|"HTTPS: /api/signup, /api/companies, /api/uploads, /api/exports (bearer token)"| fns
   browser -->|"sign in, session (publishable key)"| auth
   browser -->|"reads and edits with the session, under RLS"| pg
   browser -->|"signed upload, signed file and export links"| docs

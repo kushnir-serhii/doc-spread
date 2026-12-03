@@ -9,6 +9,7 @@ import { USE_MOCKS } from '@/lib/env'
 import { AuthError } from '@/lib/mock/types'
 import { authErrorMessage, GENERIC_ERROR } from './auth-error-message'
 import { emailMessage } from './auth-validation'
+import { GoogleButton } from './google-button'
 import { PasswordInput } from './password-input'
 
 const nameMessage = (name: string): string | null => {
@@ -64,6 +65,8 @@ export const SignUpForm = () => {
   }
 
   return (
+    <div className="flex flex-col gap-4">
+      <GoogleButton />
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>{nameLabel}</Label>
@@ -150,5 +153,6 @@ export const SignUpForm = () => {
         {pending ? 'Creating account…' : 'Create account'}
       </Button>
     </form>
+    </div>
   )
 }

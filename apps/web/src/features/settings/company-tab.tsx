@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { authErrorMessage } from '@/features/auth/auth-error-message'
 import { CompanyForm, type CompanyFormValues } from '@/features/company/company-form'
 import { useCompany, useUpdateCompany } from '@/lib/api'
+import { AuthError } from '@/lib/mock/types'
 import { LocaleSettings } from './locale-settings'
 
 export const CompanyTab = () => {
@@ -43,7 +45,7 @@ export const CompanyTab = () => {
         initialValues={company.data}
         onSubmit={handleSubmit}
         pending={update.isPending}
-        error={update.isError ? update.error.message : null}
+        error={update.isError ? (update.error instanceof AuthError ? authErrorMessage(update.error.code) : update.error.message) : null}
         submitLabel="Save"
       />
       <p role="status" className="text-sm text-muted-foreground">

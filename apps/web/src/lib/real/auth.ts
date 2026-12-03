@@ -1,9 +1,9 @@
 import type { Session } from '@supabase/supabase-js'
-import { DEFAULT_CURRENCY } from '@/lib/fields/default-currency'
-import { AuthError, isCurrencyCode } from '@/lib/mock/types'
-import type { Company, CurrencyCode, Recipient } from '@/lib/mock/types'
+import { AuthError } from '@/lib/mock/types'
+import type { Company } from '@/lib/mock/types'
 import { ApiError, apiFetch } from './api-fetch'
 import { getSupabase } from './client'
+import { toCompany } from './company'
 import { getCompanyId } from './company-id'
 
 const isRateLimited = (status: number | undefined, code: string | undefined): boolean =>
@@ -34,6 +34,15 @@ export const signUp = async (input: { companyName: string; email: string; passwo
   return signIn({ email: input.email, password: input.password })
 }
 
+/** Starts the Google redirect (PKCE); Supabase sends the browser back to `/inbox`, where the app guards take over. */
+export const signInWithGoogle = async (): Promise<void> => {
+  const { error } = await getSupabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}/inbox` },
+  })
+  if (error) throw error
+}
+
 export const signOut = async (): Promise<void> => {
   const { error } = await getSupabase().auth.signOut()
   if (error) throw error
@@ -51,12 +60,6 @@ export const onSessionChange = (listener: (session: Session | null) => void): ((
   return () => data.subscription.unsubscribe()
 }
 
-/** The company's own ISO code is kept as is; only a value that isn't a 3-letter code (never stored by the API) falls back. */
-const toCurrency = (value: unknown): CurrencyCode =>
-  typeof value === 'string' && isCurrencyCode(value) ? value : DEFAULT_CURRENCY
-
-const toRecipients = (value: unknown): Recipient[] => (Array.isArray(value) ? (value as Recipient[]) : []) // jsonb written by the app in this shape
-
 /** The caller's company (see `getCompanyId`). */
 export const getCompany = async (): Promise<Company> => {
   const supabase = getSupabase()
@@ -67,11 +70,5 @@ export const getCompany = async (): Promise<Company> => {
     .eq('id', companyId)
     .single()
   if (companyError) throw new Error(`company lookup failed: ${companyError.message}`)
-  return {
-    name: row.name,
-    taxId: row.tax_id,
-    recipients: toRecipients(row.recipients),
-    defaultCurrency: toCurrency(row.default_currency),
-    locale: typeof row.locale === 'string' ? row.locale : null,
-  }
+  return toCompany(row)
 }

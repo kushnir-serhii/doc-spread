@@ -9,6 +9,7 @@ import { safeReturnTo } from '@/lib/return-to'
 import { AuthError } from '@/lib/mock/types'
 import { authErrorMessage, GENERIC_ERROR } from './auth-error-message'
 import { emailMessage } from './auth-validation'
+import { GoogleButton } from './google-button'
 import { PasswordInput } from './password-input'
 
 export const SignInForm = () => {
@@ -46,6 +47,8 @@ export const SignInForm = () => {
   }
 
   return (
+    <div className="flex flex-col gap-4">
+      <GoogleButton />
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-email`}>Email</Label>
@@ -96,5 +99,6 @@ export const SignInForm = () => {
         {pending ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>
+    </div>
   )
 }

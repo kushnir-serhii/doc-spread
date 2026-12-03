@@ -287,6 +287,55 @@ if (signupUserIds.length > 0) {
   check('signup test users removed', !leftovers.users.some((user) => signupUserIds.includes(user.id)))
 }
 
+// ---------- POST /companies (spec 033): a signed-in user without a company names one ----------
+const companyUserIds: string[] = []
+const companyIds: string[] = []
+{
+  const tag = randomUUID().slice(0, 8)
+  const name = `Smoke Company ${tag}`
+  const email = `smoke-company-${tag}@example.com`
+  const password = `smoke-${randomUUID()}`
+  const { data: user, error: userError } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  check('user without a company created', userError === null, userError?.message ?? '')
+  if (user?.user) {
+    companyUserIds.push(user.user.id)
+    const browser = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } })
+    const { data: session } = await browser.auth.signInWithPassword({ email, password })
+    const token = session.session?.access_token ?? ''
+    const post = (body: unknown, withToken = token) => call('/companies', { method: 'POST', token: withToken || undefined, body })
+
+    check('POST /companies without a token returns 401', (await post({ companyName: name }, '')).status === 401)
+    check('POST /companies with a garbage token returns 401', (await post({ companyName: name }, 'not.a.jwt')).status === 401)
+    const tooShort = await post({ companyName: ' a ' })
+    check('POST /companies with a one-letter name returns 400', tooShort.status === 400 && errorCode(tooShort.body) === 'invalid_company_name', `status ${tooShort.status} ${errorCode(tooShort.body)}`)
+    const noBody = await post(undefined)
+    check('POST /companies without a body returns 400', noBody.status === 400, `status ${noBody.status}`)
+    const takenByDemo = await post({ companyName: (await admin.from('companies').select('name').limit(1).single()).data?.name?.toUpperCase() ?? '' })
+    check('POST /companies with a name another company has returns 409 company_taken', takenByDemo.status === 409 && errorCode(takenByDemo.body) === 'company_taken', `status ${takenByDemo.status} ${errorCode(takenByDemo.body)}`)
+
+    // User id and email come from the token: ids sent in the body are ignored.
+    const created = await post({ companyName: name, userId: randomUUID(), email: 'someone-else@example.com' })
+    const createdId = typeof created.body === 'object' && created.body !== null && 'companyId' in created.body ? String(created.body.companyId) : ''
+    check('POST /companies with a new name returns 201 and a companyId', created.status === 201 && createdId !== '', `status ${created.status} ${errorCode(created.body)}`)
+    if (createdId) companyIds.push(createdId)
+    if (createdId) {
+      const { data: company } = await admin.from('companies').select('name, default_currency').eq('id', createdId).single()
+      check('the company has the name and currency USD', company?.name === name && company.default_currency === 'USD')
+      const { data: members } = await admin.from('team_members').select('user_id, email, role, status').eq('company_id', createdId)
+      check(
+        'team_members has one active owner: the token user, with the token email',
+        members?.length === 1 && members[0]?.user_id === user.user.id && members[0].email === email && members[0].role === 'owner' && members[0].status === 'active',
+      )
+    }
+    const second = await post({ companyName: `Smoke Company Second ${tag}` })
+    check('a second company for the same user returns 409 already_member', second.status === 409 && errorCode(second.body) === 'already_member', `status ${second.status} ${errorCode(second.body)}`)
+    const { count: secondCount } = await admin.from('companies').select('id', { count: 'exact', head: true }).eq('name', `Smoke Company Second ${tag}`)
+    check('the refused second company was not created', (secondCount ?? 0) === 0)
+  }
+}
+for (const id of companyIds) await admin.from('companies').delete().eq('id', id) // cascades to the membership
+for (const id of companyUserIds) await admin.auth.admin.deleteUser(id)
+
 // ---------- POST /exports (spec 023, slice 5) ----------
 let throwawayExportCompanyId = ''
 const exportJobIds: string[] = []
