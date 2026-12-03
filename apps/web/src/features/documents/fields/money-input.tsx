@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CurrencySelect } from '@/components/currency-select'
+import type { CurrencyCode } from '@/lib/fields/currencies'
 import { majorText, minorDigits, toMinor } from '@/lib/fields/currency-digits'
 import { DEFAULT_CURRENCY } from '@/lib/fields/default-currency'
-import { currencyOptions, isCurrencyCode, type CurrencyCode, type ExtractedValue, type Money } from '@/lib/mock/types'
+import type { ExtractedValue, Money } from '@/lib/mock/types'
 import type { FieldEditProps } from './field-types'
 
 const moneyText = (money: Money | null) => (money ? majorText(money.amount, money.currency) : '')
@@ -21,7 +22,9 @@ export const MoneyInput = ({ id, field, value, onChange }: FieldEditProps<Extrac
   // The text is the user's own while it still means the value; a value set from outside (pointing) wins.
   const currency = value.value?.currency ?? DEFAULT_CURRENCY
   const typed = parseMajor(text, currency)
-  const shown = typed === undefined || typed === (value.value?.amount ?? null) ? text : moneyText(value.value)
+  // more decimals than the currency has (USD "3447.00" after a switch to JPY) is reformatted
+  const fits = (text.split('.')[1] ?? '').length <= minorDigits(currency)
+  const shown = typed === undefined || (typed === (value.value?.amount ?? null) && fits) ? text : moneyText(value.value)
 
   const commit = (next: string, nextCurrency: CurrencyCode) => {
     const amount = parseMajor(next, nextCurrency)
@@ -30,7 +33,7 @@ export const MoneyInput = ({ id, field, value, onChange }: FieldEditProps<Extrac
   }
 
   return (
-    <div className="flex gap-2">
+    <div className="flex items-start gap-2">
       <Input
         id={id}
         inputMode={minorDigits(currency) === 0 ? 'numeric' : 'decimal'}
@@ -42,23 +45,13 @@ export const MoneyInput = ({ id, field, value, onChange }: FieldEditProps<Extrac
           commit(event.target.value, currency)
         }}
       />
-      <Select
+      <CurrencySelect
         value={currency}
-        onValueChange={(code) => {
-          if (isCurrencyCode(code)) commit(shown, code)
-        }}
-      >
-        <SelectTrigger className="min-h-touch w-24" aria-label={`${field.label} currency`}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {currencyOptions(currency).map((code) => (
-            <SelectItem key={code} value={code}>
-              {code}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={(code) => commit(shown, code)}
+        aria-label={`${field.label} currency`}
+        className="w-24 shrink-0"
+        triggerClassName="min-h-touch"
+      />
     </div>
   )
 }

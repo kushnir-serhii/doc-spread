@@ -1,5 +1,5 @@
 import type { CallResult, CallStep, CallUsage, ClaudeClient } from './claude.js'
-import { FALLBACK_CURRENCY, mapExtraction, type MapContext } from './extract-map.js'
+import { FALLBACK_CURRENCY, findDocumentCurrency, mapExtraction, type MapContext } from './extract-map.js'
 import { buildExtractionSchema, CLASSIFY_SCHEMA, CLASSIFY_SYSTEM, EXTRACT_SYSTEM, planExtractionCalls } from './extract-schema.js'
 import { parseFieldDefs, type StoredValue } from './field-types.js'
 import type { OcrPage } from './page-types.js'
@@ -123,6 +123,7 @@ export const classifyAndExtract = async (input: ClassifyAndExtractInput): Promis
     }
   }
   const file = await input.file()
+  const defaultCurrency = typeof companyCurrency === 'string' && companyCurrency !== '' ? companyCurrency : FALLBACK_CURRENCY
 
   const tokenList = lines.join('\n')
   const answers: Record<string, unknown> = {}
@@ -134,6 +135,7 @@ export const classifyAndExtract = async (input: ClassifyAndExtractInput): Promis
       schema: buildExtractionSchema(chunk),
       file,
       tokenList,
+      companyCurrency: defaultCurrency,
     })
     record(calls, 'extract', extraction)
     if (extraction.refused) return done({ outcome: 'refused', type: chosen, classificationConfidence: classConfidence })
@@ -141,7 +143,8 @@ export const classifyAndExtract = async (input: ClassifyAndExtractInput): Promis
   }
   const context: MapContext = {
     tokens: tokenMap,
-    companyCurrency: typeof companyCurrency === 'string' && companyCurrency !== '' ? companyCurrency : FALLBACK_CURRENCY,
+    companyCurrency: defaultCurrency,
+    documentCurrency: findDocumentCurrency(fields, answers),
     stats: { assumedCurrencies: 0 },
   }
   const mapped = mapExtraction(fields, answers, context)

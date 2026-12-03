@@ -1,3 +1,4 @@
+import { assumedCurrencyOf, settled } from '@/lib/fields/document-currency'
 import { FIELD_TYPE_META } from '@/lib/fields/field-meta'
 import { isLowConfidence } from '@/lib/fields/confidence'
 import type { AnyExtractedValue, ColumnDef, FieldValue, TableValue } from '@/lib/mock/types'
@@ -29,7 +30,7 @@ export const removeRow = (table: TableValue, rowId: string): TableValue => ({
 export const setCell = (table: TableValue, rowId: string, columnId: string, cell: AnyExtractedValue): TableValue => ({
   ...table,
   rows: table.rows.map((row) =>
-    row.id === rowId ? { ...row, cells: { ...row.cells, [columnId]: { ...cell, confidence: 1 } } } : row,
+    row.id === rowId ? { ...row, cells: { ...row.cells, [columnId]: { ...settled(cell), confidence: 1 } } } : row,
   ),
 })
 
@@ -37,9 +38,12 @@ export const confirmTable = (table: TableValue): TableValue => ({
   ...table,
   rows: table.rows.map((row) => ({
     ...row,
-    cells: Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, { ...cell, confidence: 1 }])),
+    cells: Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, { ...settled(cell), confidence: 1 }])),
   })),
 })
+
+export const hasAssumedCell = (table: TableValue): boolean =>
+  table.rows.some((row) => Object.values(row.cells).some((cell) => assumedCurrencyOf(cell) !== null))
 
 export const hasLowCell = (table: TableValue): boolean =>
   table.rows.some((row) => Object.values(row.cells).some((cell) => isLowConfidence(cell.confidence)))

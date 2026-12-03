@@ -62,6 +62,8 @@ interface DocPlan {
   grossOffset?: number
   /** invoices: minor units added to the Net of the first line only, so Net != Quantity × Unit net price (a failed row check); the totals follow the line nets */
   badLine?: number
+  /** the document names no currency: every amount carries the company default, flagged as assumed (confidence 0.5) */
+  assumedCurrency?: boolean
 }
 
 const PLAN: DocPlan[] = [
@@ -103,6 +105,8 @@ const PLAN: DocPlan[] = [
   // Gross is off by $10.00 / -$25.00 from Net + VAT, so the Invoice checks fail in Review; 029 also has a first line whose Net is $7.50 too high (the row check fails)
   /* 029 */ { status: 'needs_review', kind: 'invoice', supplier: 11, currency: 'USD', lines: 3, grossOffset: 1000, badLine: 750 },
   /* 030 */ { status: 'needs_review', kind: 'invoice', supplier: 11, currency: 'USD', lines: 2, grossOffset: -2500 },
+  // no currency on the document: the company default (USD) was assumed for every amount
+  /* 031 */ { status: 'needs_review', kind: 'invoice', supplier: 11, currency: 'USD', lines: 3, assumedCurrency: true },
 ]
 
 const ERROR_MESSAGES = [
@@ -395,6 +399,22 @@ const contractValues = (c: Ctx, company: { name: string; taxId: string }): Recor
   }
 }
 
+/** Marks every filled amount as assumed: currency not on the document, so unverified. */
+const withAssumedCurrency = (values: Record<string, FieldValue>): Record<string, FieldValue> => {
+  const mark = <V extends FieldValue>(value: V): V =>
+    value.type === 'money' && value.value
+      ? { ...value, value: { ...value.value, currencyAssumed: true }, confidence: Math.min(value.confidence, 0.5) }
+      : value
+  return Object.fromEntries(
+    Object.entries(values).map(([id, value]) => [
+      id,
+      value.type === 'table'
+        ? { ...value, rows: value.rows.map((row) => ({ ...row, cells: Object.fromEntries(Object.entries(row.cells).map(([key, cell]) => [key, mark(cell)])) })) }
+        : mark(value),
+    ]),
+  )
+}
+
 // ---------- documents ----------
 const findType = (typeId: string, version?: number): DocumentType => {
   const versions = seedDocumentTypeVersions.filter((t) => t.id === typeId)
@@ -473,7 +493,8 @@ export const buildSeedDocuments = (
         : plan.kind === 'receipt'
           ? receiptValues(ctx)
           : contractValues(ctx, company)
-    const values = keyedValues(type, byKey)
+    const keyed = keyedValues(type, byKey)
+    const values = plan.assumedCurrency ? withAssumedCurrency(keyed) : keyed
     return {
       ...base,
       typeId: type.id,

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Label } from '@/components/ui/label'
+import { assumedCurrencyOf, assumedFieldText } from '@/lib/fields/document-currency'
 import { formatFieldValue } from '@/lib/fields/format-field-value'
 import { isLowConfidence } from '@/lib/fields/confidence'
 import type { ColumnDef, TableValue } from '@/lib/mock/types'
@@ -59,6 +60,7 @@ export const TableListCard = ({
         const failure = computed ? (computedFailure?.(row.id, column.id) ?? null) : null
         const edit = onCellChange !== undefined && !computed
         const low = edit && isLowConfidence(cell.confidence)
+        const assumed = edit ? assumedCurrencyOf(cell) : null
         const checkFailed = failedColumnIds?.has(column.id) ?? false
         return (
           <div
@@ -75,7 +77,7 @@ export const TableListCard = ({
               {low && <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />}
               {column.label}
               {computed && <ComputedMark />}
-              {low && <span className="sr-only"> (check this value)</span>}
+              {low && !assumed && <span className="sr-only"> (check this value)</span>}
               {checkFailed && <span className="sr-only"> (fails a check)</span>}
             </Label>
             {edit ? (
@@ -95,6 +97,9 @@ export const TableListCard = ({
                 {failure ? '—' : cell.value === null ? 'Not found' : formatFieldValue(cell, locale)}
                 {failure && <span className="sr-only">{failure}</span>}
               </p>
+            )}
+            {assumed && (
+              <p className="text-xs text-muted-foreground">{assumedFieldText(assumed)}</p>
             )}
           </div>
         )

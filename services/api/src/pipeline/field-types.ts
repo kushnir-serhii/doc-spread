@@ -21,6 +21,8 @@ export type FieldDef =
 export interface StoredMoney {
   amount: number
   currency: string
+  /** Set when the document names no currency and the company's default was used; cleared once a person edits or confirms the amount. */
+  currencyAssumed?: true
 }
 
 export interface ExtractedScalar {

@@ -35,6 +35,8 @@ export const toMinorUnits = (decimal: string, currency: string): number | null =
 export interface MapContext {
   tokens: Map<string, { page: number; token: Token }>
   companyCurrency: string
+  /** The one currency read from the document across all its amounts (see findDocumentCurrency); amounts without their own take it. */
+  documentCurrency?: string
   stats: { assumedCurrencies: number }
 }
 
@@ -54,18 +56,54 @@ const sourceOf = (tokenIds: string[], context: MapContext): ExtractedScalar['sou
   return bbox ? { page: first.page, bbox } : undefined
 }
 
+/** The currency read from a raw money answer ({ amount, currency, currencyFromDocument }), or '' when none was read. */
+const readCurrency = (raw: unknown): string => {
+  if (!isObject(raw) || typeof raw.amount !== 'string' || raw.currencyFromDocument !== true || typeof raw.currency !== 'string') return ''
+  const read = raw.currency.trim().toUpperCase()
+  return knownCurrencies.has(read) ? read : ''
+}
+
+/**
+ * The currency of the document: the single currency read from any money value (scalars and table cells) of the merged
+ * answers, or undefined when none or several different ones were read.
+ */
+export const findDocumentCurrency = (fields: FieldDef[], raw: unknown): string | undefined => {
+  const answers = isObject(raw) ? raw : {}
+  const found = new Set<string>()
+  const add = (cell: unknown, type: string): void => {
+    if (type !== 'money') return
+    const parsed = parseCell(cell)
+    const currency = readCurrency(parsed.value)
+    if (currency !== '') found.add(currency)
+  }
+  for (const field of fields) {
+    const answer = answers[field.key]
+    if (field.type !== 'table') {
+      add(answer, field.type)
+      continue
+    }
+    const rows = isObject(answer) && Array.isArray(answer.rows) ? answer.rows : []
+    for (const row of rows) {
+      const cells = isObject(row) && isObject(row.cells) ? row.cells : {}
+      for (const column of field.columns) add(cells[column.key], column.type)
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined
+}
+
 const moneyOf = (raw: unknown, confidence: number, context: MapContext): { value: StoredMoney | null; confidence: number } => {
   if (!isObject(raw) || typeof raw.amount !== 'string') return { value: null, confidence }
-  const read = typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : ''
-  const fromDocument = raw.currencyFromDocument === true && knownCurrencies.has(read)
-  // A currency the model did not read from the document is never silently filled in: the company default is used
-  // and the amount's confidence is capped below the low-confidence threshold, so it stays flagged until a person confirms it.
-  const currency = fromDocument ? read : context.companyCurrency
+  const read = readCurrency(raw)
+  // An amount without a currency of its own takes the document's currency when exactly one was read from the document;
+  // otherwise it is never silently filled in: the company default is used and the amount's confidence is capped below
+  // the low-confidence threshold, so it stays flagged until a person confirms it.
+  const fromDocument = read !== '' || context.documentCurrency !== undefined
+  const currency = read !== '' ? read : (context.documentCurrency ?? context.companyCurrency)
   const amount = toMinorUnits(raw.amount, currency)
   if (amount === null) return { value: null, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
   if (fromDocument) return { value: { amount, currency }, confidence }
   context.stats.assumedCurrencies += 1
-  return { value: { amount, currency }, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
+  return { value: { amount, currency, currencyAssumed: true }, confidence: Math.min(confidence, ASSUMED_CURRENCY_CONFIDENCE) }
 }
 
 const mapScalar = (

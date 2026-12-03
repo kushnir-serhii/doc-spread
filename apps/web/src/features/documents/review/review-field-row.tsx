@@ -7,6 +7,7 @@ import { FieldValueEdit } from '@/features/documents/fields/field-value-edit'
 import { TableFieldView } from '@/features/documents/fields/table-field-view'
 import { FieldValueView } from '@/features/documents/fields/field-value-view'
 import { isLowConfidence } from '@/lib/fields/confidence'
+import { assumedCurrencyOf, assumedFieldText } from '@/lib/fields/document-currency'
 import { describeFailure } from '@/lib/fields/describe-failure'
 import type { ComputeOutcome } from '@/lib/fields/evaluate'
 import type { RowComputeOutcome } from '@/lib/fields/evaluate-rows'
@@ -61,6 +62,8 @@ export const ReviewFieldRow = ({ field, value, focusId, onChange, onConfirm, poi
   }
   const score = computed ? null : confidenceOf(value)
   const low = editing && score !== null && isLowConfidence(score)
+  // one line instead of the generic low-confidence one: the currency was not on the document
+  const assumed = editing ? assumedCurrencyOf(value) : null
   return (
     <div
       role="group"
@@ -133,7 +136,7 @@ export const ReviewFieldRow = ({ field, value, focusId, onChange, onConfirm, poi
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-1.5 text-sm">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-            Check this value — the AI isn’t sure
+            {assumed ? assumedFieldText(assumed) : 'Check this value — the AI isn’t sure'}
           </p>
           <Button variant="outline" className="min-h-touch bg-card" aria-label={`Confirm ${field.label}`} data-confirm onClick={onConfirm}>
             <Check aria-hidden="true" />

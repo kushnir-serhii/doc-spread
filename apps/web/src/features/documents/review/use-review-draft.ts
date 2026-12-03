@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useUpdateDocumentValues } from '@/lib/api'
+import { settled } from '@/lib/fields/document-currency'
 import { computeRowValues, stripComputedCells } from '@/lib/fields/evaluate-rows'
 import { getRowComputeActions } from '@/lib/fields/computed-fields'
 import { computeValues, resolveValues } from '@/lib/fields/run-checks'
@@ -15,7 +16,7 @@ const valueDiffers = (a: FieldValue | undefined, b: FieldValue | undefined) =>
   a?.type !== b?.type || JSON.stringify(a && a.type !== 'table' ? a.value : a) !== JSON.stringify(b && b.type !== 'table' ? b.value : b)
 
 /** A value a person has looked at is verified: confidence 1. */
-const verified = (value: FieldValue): FieldValue => (value.type === 'table' ? value : { ...value, confidence: 1 })
+const verified = (value: FieldValue): FieldValue => (value.type === 'table' ? value : { ...settled(value), confidence: 1 })
 
 /**
  * The local draft of a document's values: edit, confirm, save the changed fields only.
@@ -69,6 +70,11 @@ export const useReviewDraft = (doc: Document, type: DocumentType) => {
     if (!mutation.isIdle) mutation.reset()
     setDraft((current) => ({ ...current, [fieldId]: verify ? verified(next) : next }))
   }
+  /** Several values at once (the document currency), each marked verified like a single edit. */
+  const setValues = (patch: Values) => {
+    if (!mutation.isIdle) mutation.reset()
+    setDraft((current) => ({ ...current, ...Object.fromEntries(Object.entries(patch).map(([id, next]) => [id, verified(next)])) }))
+  }
   const confirm = (fieldId: string) => {
     const current = values[fieldId]
     if (current) setValue(fieldId, current)
@@ -92,5 +98,5 @@ export const useReviewDraft = (doc: Document, type: DocumentType) => {
   // the error is shown from `mutation`, so the button handler has nothing to do with it
   const save = () => void saveNow().catch(() => undefined)
 
-  return { values, computed, rowOutcomes, setValue, confirm, save, saveNow, dirty: changedIds.length > 0, needsSave, mutation }
+  return { values, computed, rowOutcomes, setValue, setValues, confirm, save, saveNow, dirty: changedIds.length > 0, needsSave, mutation }
 }
