@@ -1,6 +1,6 @@
 # 037 — The document's currency for every amount
 
-**Status:** in-progress · **Depends on:** 026 · **Route(s):** `/documents/:id`, `/settings` (company)
+**Status:** done · **Depends on:** 026 · **Route(s):** `/documents/:id`, `/settings` (company)
 
 ## Goal
 Amounts come out in the currency the document is in, not the company default, and when the currency is still wrong the user fixes it once for the whole document instead of amount by amount. The 026 baseline showed that almost every wrong value (777 of 783) is an amount with the right number and the wrong currency: line items carry no symbol of their own, and symbols shared by several currencies (¥, kr, $) are thrown away. Every one of those is flagged, so a customer with a EUR invoice has to fix dozens of cells: the biggest accuracy problem before launch.
@@ -20,7 +20,7 @@ Amounts come out in the currency the document is in, not the company default, an
 
 ## Slices
 
-### [ ] 1. Pipeline: the document's currency
+### [x] 1. Pipeline: the document's currency
 - **Build:** in `services/api`, after all extract calls are merged (`extract-core.ts`), find the currencies read from the document across every money value (scalars and table cells); if there is exactly one, map every money value without a read currency to it at the model's confidence, and count only the rest in `assumedCurrencies`. In the extract prompt (`EXTRACT_SYSTEM`, the money schema's descriptions), allow naming a shared symbol (¥, kr, $, Fr.) when the document settles it or it fits the company's default currency, which the extract call now receives (one short line in the system prompt or the user message). Keep "never guess": with no evidence the currency stays empty. `eval-extract` passes `--currency` through as today.
 - **Files:** `services/api/src/pipeline/{extract-core,extract-map,extract-schema,claude}.ts`, `services/api/scripts/eval-extract.ts` (only if needed)
 - **Model:** sonnet
@@ -87,4 +87,4 @@ None new beyond slice 1: values are saved through the existing RLS-protected `do
 | 2026-12-04 | — | owner: "wherever unsure, take it out": the ¥ = JPY default was dropped from `EXTRACT_SYSTEM`; the prompt and the money schema now say "if you are not sure which currency it is, leave it empty" (the person is then asked to check the document). | `services/api/src/pipeline/extract-schema.ts` |
 | 2026-12-04 | 4 (eval-extract check) | done: `inv-007` (`no-currency`) 103 amounts USD with `currencyAssumed`, capped; `inv-008` 59 CHF, no flag, not capped; `inv-016` (only "¥" on an English UK document) now 51 USD with `currencyAssumed`, as decided. | — |
 | 2026-12-04 | 5 | done: `uv run python -m evals.run --models haiku --repeat 2 --label baseline --max-usd 3`: 86/86, **$0.32**. Against the 026 baseline: field accuracy **0.850 → 0.970**, document exact match 0.895 → 0.882 (one document in one repeat), classification 1.000, hallucination 0 → 0.0029 (one value: a receipt item price in one repeat, confidence 0.6, so flagged), miss 0.0012 → 0.0016, ECE 0.042 → 0.075, verified precision 0.9984 → 0.9986, error-catch 0.994 → 0.960 (fewer wrong values overall; the rest are mostly amounts with an assumed currency, flagged at 0.5), mean cost $0.0035 → $0.0037. Wrong values 777 → 148: left are the "¥"-only invoices (inv-005, inv-016, company default now with the notice) and a few line items. Spread across repeats: field accuracy 0.969–0.971 (std 0.0008, was 0.052), so 027's field-accuracy tolerance can be 0.02. New `evals/baseline/` committed. The "hallucination still 0" criterion is missed by that one flagged value; accepted as noise. | `evals/baseline/*` |
-
+| 2026-12-04 | 1 (smoke) | done: after the merge, `pnpm --filter @docspread/api smoke-pipeline` against production: ALL PASS (sample invoice `needs_review` in 57 s, 19 money values with an ISO currency; broken PDF ends in error; the valid upload after it still finishes). Spec done. | — |
